@@ -341,9 +341,10 @@ router.put(
                 });
             }
 
-            const respAnterior = atual.responsavelId !== null && atual.responsavelId !== undefined
-                ? Number(atual.responsavelId)
-                : null;
+            const respAnterior =
+                atual.responsavelId !== null && atual.responsavelId !== undefined
+                    ? Number(atual.responsavelId)
+                    : null;
 
             if (respAnterior !== responsavelId) {
                 alteracoes.push({
@@ -354,14 +355,18 @@ router.put(
             }
 
             for (const alt of alteracoes) {
+                const descricaoHistorico = `${alt.campo} alterado de "${alt.anterior ?? ""}" para "${alt.novo ?? ""}"`;
+
                 await conn.execute(
                     `INSERT INTO Historico (
+                        Descricao,
                         Campo_Alterado,
                         Valor_Anterior,
                         Valor_Novo,
                         fk_Demanda_ID_Demanda,
                         fk_Usuario_ID_Usuario
                     ) VALUES (
+                        :descricao,
                         :campo,
                         :anterior,
                         :novo,
@@ -369,6 +374,7 @@ router.put(
                         :usuarioId
                     )`,
                     {
+                        descricao: descricaoHistorico,
                         campo: alt.campo,
                         anterior: alt.anterior,
                         novo: alt.novo,
