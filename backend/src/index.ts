@@ -12,6 +12,7 @@ import rotasListagem from "./rotas/listagem";       // Lucas
 import rotasCadastro from "./rotas/cadastro";       // Henrique
 import rotasDetalhes from "./rotas/detalhes";       // Matheus
 import { initPool } from "./db";
+import { usuarioLogado } from "./autenticacao";
 
 const app = express();
 const PORT = Number(process.env.PORT ?? 3000); // porta vem do .env (ou 3000)
@@ -26,6 +27,8 @@ app.get("/status", (req, res) => {
 
 // rotas da API (cada um tira o // da sua linha)
 app.use(rotasLogin);
+// Exige a identificação do usuário nas rotas protegidas
+app.use(["/usuarios", "/dashboard", "/demandas", "/projetos"], usuarioLogado);
 app.use(rotasUsuarios);
 app.use(rotasDashboard);
 app.use(rotasListagem);

@@ -61,3 +61,20 @@ export function exigirPerfil(...perfis: string[]) {
         next();
     };
 }
+
+
+// Líder e Membro só enxergam demandas dos projetos em que estão vinculados
+export function filtroProjetos(req: Request, coluna: string) {
+    const usuario = (req as any).usuario;
+
+    if (usuario.perfil === "Administrador") {
+        return { sql: "", valores: {} };
+    }
+
+    return {
+        sql: `${coluna} IN (SELECT fk_Projeto_ID_Projeto
+                            FROM Pro_U_Projeto_usuario
+                            WHERE fk_Usuario_ID_Usuario = :usuarioId)`,
+        valores: { usuarioId: usuario.id }
+    };
+}

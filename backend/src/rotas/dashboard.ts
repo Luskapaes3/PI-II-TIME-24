@@ -1,9 +1,11 @@
+
 // Autor: Bernardo Garcia Barbosa
 // Rota que busca as informações do dashboard no Oracle
 
 import { Router } from "express";
 import oracledb from "oracledb";
 import { getConn } from "../db";
+import { filtroProjetos } from "../autenticacao";
 
 const router = Router();
 
@@ -15,6 +17,12 @@ router.get("/dashboard", async (req, res) => {
 
         // Abre a conexão com o banco
         conexao = await getConn();
+
+        // Filtra as demandas pelos projetos do usuário
+        const f = filtroProjetos(req, "fk_Projeto_ID_Projeto");
+
+        const where = f.sql ? "WHERE " + f.sql : "";
+        const and = f.sql ? "AND " + f.sql : "";
 
         // Conta as demandas de cada status
         const status = await conexao.execute<any>(`
@@ -31,7 +39,8 @@ router.get("/dashboard", async (req, res) => {
                 COUNT(CASE WHEN Status = 'Cancelada'
                     THEN 1 END) AS "canceladas"
             FROM Demanda
-        `, [], {
+            ${where}
+        `, f.valores, {
             outFormat: oracledb.OUT_FORMAT_OBJECT
         });
 
@@ -47,7 +56,8 @@ router.get("/dashboard", async (req, res) => {
                 COUNT(CASE WHEN Prioridade = 'Baixa'
                     THEN 1 END) AS "baixa"
             FROM Demanda
-        `, [], {
+            ${where}
+        `, f.valores, {
             outFormat: oracledb.OUT_FORMAT_OBJECT
         });
 
@@ -63,7 +73,8 @@ router.get("/dashboard", async (req, res) => {
                 COUNT(CASE WHEN Tipo = 'Documentação'
                     THEN 1 END) AS "documentacao"
             FROM Demanda
-        `, [], {
+            ${where}
+        `, f.valores, {
             outFormat: oracledb.OUT_FORMAT_OBJECT
         });
 
@@ -75,7 +86,8 @@ router.get("/dashboard", async (req, res) => {
             FROM Demanda
             WHERE Prioridade = 'Crítica'
             AND Status NOT IN ('Concluída', 'Cancelada')
-        `, [], {
+            ${and}
+        `, f.valores, {
             outFormat: oracledb.OUT_FORMAT_OBJECT
         });
 
@@ -90,8 +102,9 @@ router.get("/dashboard", async (req, res) => {
                 BETWEEN TRUNC(SYSDATE)
                 AND TRUNC(SYSDATE) + 7
             AND Status NOT IN ('Concluída', 'Cancelada')
+            ${and}
             ORDER BY Prazo_Final
-        `, [], {
+        `, f.valores, {
             outFormat: oracledb.OUT_FORMAT_OBJECT
         });
 
