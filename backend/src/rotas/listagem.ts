@@ -3,6 +3,7 @@
 import { Router, Request, Response } from "express";
 import { getConn } from "../db";
 import { STATUS, PRIORIDADES, TIPOS } from "../tipos";
+import { filtroProjetos } from "../autenticacao";
 
 const router = Router();
 
@@ -37,7 +38,7 @@ router.get("/demandas", async (req: Request, res: Response) => {
 
   // Monta o WHERE só com os filtros que vieram (valores sempre por :bind)
   const condicoes: string[] = [];
-  const valores: Record<string, string> = {};
+  const valores: Record<string, any> = {};
   if (status) { condicoes.push("d.Status = :status"); valores.status = status; }
   if (prioridade) { condicoes.push("d.Prioridade = :prioridade"); valores.prioridade = prioridade; }
   if (tipo) { condicoes.push("d.Tipo = :tipo"); valores.tipo = tipo; }
@@ -45,6 +46,13 @@ router.get("/demandas", async (req: Request, res: Response) => {
     // busca no título ou na descrição, sem diferenciar maiúscula de minúscula
     condicoes.push("(LOWER(d.Titulo) LIKE :busca OR LOWER(d.Descricao) LIKE :busca)");
     valores.busca = "%" + busca.toLowerCase() + "%";
+  }
+  // Filtra as demandas pelos projetos vinculados ao usuário
+  const f = filtroProjetos(req, "d.fk_Projeto_ID_Projeto");
+
+  if (f.sql) {
+    condicoes.push(f.sql);
+    Object.assign(valores, f.valores);
   }
   const where = condicoes.length > 0 ? "WHERE " + condicoes.join(" AND ") : "";
   const ordem = ordenar ? ORDENACOES[ordenar] + ", d.ID_Demanda" : "d.ID_Demanda";
