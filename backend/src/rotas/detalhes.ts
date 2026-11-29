@@ -1,7 +1,9 @@
 // Autor: Matheus Yudi Misumi
+
 import { Router, Request, Response } from "express";
 import oracledb from "oracledb";
 import { getConn } from "../db";
+import { filtroProjetos } from "../autenticacao";
 
 const router = Router();
 
@@ -36,6 +38,10 @@ router.get("/demandas/:id", async (req: Request, res: Response) => {
   try {
     conn = await getConn();
 
+    // Filtra os projetos que o usuário pode visualizar
+    const f = filtroProjetos(req, "d.FK_PROJETO_ID_PROJETO");
+    const and = f.sql ? "AND " + f.sql : "";
+
     const resultado = await conn.execute(
       `SELECT
          d.ID_DEMANDA AS "id",
@@ -54,8 +60,9 @@ router.get("/demandas/:id", async (req: Request, res: Response) => {
        FROM Demanda d
        LEFT JOIN Projeto p ON p.ID_PROJETO = d.FK_PROJETO_ID_PROJETO
        LEFT JOIN Usuario u ON u.ID_USUARIO = d.FK_USUARIO_ID_USUARIO
-       WHERE d.ID_DEMANDA = :id`,
-      { id }
+       WHERE d.ID_DEMANDA = :id
+       ${and}`,
+      { id, ...f.valores }
     );
 
     const demanda = resultado.rows?.[0];
@@ -129,7 +136,7 @@ router.post("/demandas/:id/comentarios", async (req: Request, res: Response) => 
   }
 
   if (!Number.isInteger(usuarioId) || usuarioId <= 0) {
-  return res.status(400).json({ mensagem: "Usuário não informado." });
+    return res.status(400).json({ mensagem: "Usuário não informado." });
   }
 
   if (!texto || !texto.trim()) {
@@ -183,11 +190,13 @@ router.post("/demandas/:id/comentarios", async (req: Request, res: Response) => 
     });
   } catch (erro: unknown) {
     const oracleErr = erro as { errorNum?: number };
+
     if (oracleErr.errorNum === 2291) {
       return res.status(404).json({
         mensagem: "Demanda ou usuário não encontrado no banco."
       });
     }
+
     console.error("Erro ao criar comentário:", erro);
     return res.status(500).json({ mensagem: "Erro ao criar comentário." });
   } finally {
@@ -207,7 +216,7 @@ router.patch("/demandas/:id/status", async (req: Request, res: Response) => {
   }
 
   if (!Number.isInteger(usuarioId) || usuarioId <= 0) {
-  return res.status(400).json({ mensagem: "Usuário não informado." });
+    return res.status(400).json({ mensagem: "Usuário não informado." });
   }
 
   if (!status || !STATUS_VALIDOS.includes(status)) {
@@ -233,6 +242,7 @@ router.patch("/demandas/:id/status", async (req: Request, res: Response) => {
     );
 
     const atual = busca.rows?.[0];
+
     if (!atual) {
       return res.status(404).json({ mensagem: "Demanda não encontrada." });
     }
@@ -323,12 +333,15 @@ router.patch("/demandas/:id/status", async (req: Request, res: Response) => {
         await conn.rollback();
       } catch {}
     }
+
     const oracleErr = erro as { errorNum?: number };
+
     if (oracleErr.errorNum === 2291) {
       return res.status(404).json({
         mensagem: "Usuário não encontrado no banco."
       });
     }
+
     console.error("Erro ao atualizar status:", erro);
     return res.status(500).json({ mensagem: "Erro ao atualizar status." });
   } finally {

@@ -1,4 +1,4 @@
-<!-- Autor: Henrique Kenji Tutiya-->
+<!-- Autor: Henrique Kenji Tutiya -->
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Cadastrar Demanda</title>
     <link rel="stylesheet" href="/css/cadastro.css">
+    <script src="/js/auth.js" defer></script>
     <script src="/js/cadastro.js" defer></script>
 </head>
 <body>
@@ -14,13 +15,15 @@
             <h1>Cadastrar Demanda</h1>
             <p>Preencha as informações abaixo para registrar uma nova demanda.</p>
         </div>
-        <a class="btn-voltar" href="lista_demandas(1).html">Voltar para a Listagem</a>
+        <a class="btn-voltar" href="/pages/dashboard.html">Voltar para o Dashboard</a>
     </header>
 
     <main class="conteudo-principal">
         <form id="formDemanda" novalidate>
             <section class="secao-formulario">
                 <h2>Informações da Demanda</h2>
+
+                <div id="erroApi" class="erro" role="alert" aria-live="polite"></div>
 
                 <div class="campo campo-largo">
                     <label for="titulo">Título da demanda</label>
@@ -62,19 +65,6 @@
 
                 <div class="linha">
                     <div class="campo">
-                        <label for="status">Status</label>
-                        <select id="status" required>
-                            <option value="">Selecione</option>
-                            <option value="aberta">Aberta</option>
-                            <option value="andamento">Em andamento</option>
-                            <option value="revisao">Em revisão</option>
-                            <option value="concluida">Concluída</option>
-                            <option value="cancelada">Cancelada</option>
-                        </select>
-                        <div id="erroStatus" class="erro"></div>
-                    </div>
-
-                    <div class="campo">
                         <label for="projeto">Projeto associado</label>
                         <select id="projeto" required>
                             <option value="">Selecione</option>
@@ -86,12 +76,22 @@
                         </select>
                         <div id="erroProjeto" class="erro"></div>
                     </div>
+
+                    <div class="campo">
+                        <label for="responsavel">Responsável</label>
+                        <select id="responsavel">
+                            <option value="">Sem responsável</option>
+                        </select>
+                        <div id="erroResponsavel" class="erro"></div>
+                    </div>
                 </div>
 
-                <div class="campo campo-data">
-                    <label for="dataLimite">Data limite</label>
-                    <input type="date" id="dataLimite" required>
-                    <div id="erroData" class="erro"></div>
+                <div class="linha">
+                    <div class="campo">
+                        <label for="dataLimite">Data limite</label>
+                        <input type="date" id="dataLimite" required>
+                        <div id="erroData" class="erro"></div>
+                    </div>
                 </div>
             </section>
 
@@ -112,4 +112,3 @@
     </footer>
 </body>
 </html>
-

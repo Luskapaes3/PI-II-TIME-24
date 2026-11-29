@@ -87,6 +87,13 @@ function mensagemDaApi(status, dados){
 async function chamarApi(caminho, opcoes = {}){
     const cabecalhos = { ...opcoes.headers };
 
+    // Envia o id de quem está logado em toda chamada à API
+    const usuario = obterUsuario();
+
+    if (usuario) {
+        cabecalhos["x-usuario-id"] = String(usuario.id);
+    }
+
     // Só avisa que o corpo é JSON quando existe corpo (POST/PUT)
     if (opcoes.body){
         cabecalhos["Content-Type"] = "application/json";
