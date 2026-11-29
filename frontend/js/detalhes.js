@@ -96,7 +96,7 @@ async function requisitarApi(url, opcoes) {
 function obterDemandaId() {
     const urlParams = new URLSearchParams(window.location.search);
     const id = Number(urlParams.get("id"));
-    return Number.isInteger(id) && id > 0 ? id : 1;
+    return Number.isInteger(id) && id > 0 ? id : 21;
 }
 
 function renderizarAcoes(demanda) {
