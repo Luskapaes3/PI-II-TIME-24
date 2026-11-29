@@ -57,7 +57,10 @@ function limparErros() {
 
 async function requisitarApi(url, opcoes = {}) {
     if (typeof chamarApi === "function") {
-        return chamarApi(url, opcoes);
+        // chamarApi devolve { ok, status, dados }; aqui adaptamos para o formato
+        // do fetch (resposta.json()) que o resto deste arquivo usa
+        const r = await chamarApi(url, opcoes);
+        return { ok: r.ok, status: r.status, json: async function () { return r.dados; } };
     }
 
     const usuario = typeof obterUsuario === "function" ? obterUsuario() : null;
