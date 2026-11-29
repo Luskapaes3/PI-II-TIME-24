@@ -15,6 +15,17 @@ const STATUS_VALIDOS = [
   "Cancelada"
 ];
 
+const TRANSICOES: Record<string, string[]> = {
+  "Aberta": ["Em andamento", "Cancelada"],
+  "Em andamento": ["Em revisão", "Cancelada"],
+  "Em revisão": ["Concluída", "Em andamento", "Cancelada"],
+  "Concluída": [],
+  "Cancelada": [],
+};
+
+// O Membro só faz estas duas, e só nas demandas em que é o responsável
+const DO_MEMBRO = ["Aberta->Em andamento", "Em andamento->Em revisão"];
+
 // GET /demandas/:id - Detalhes da Demanda
 router.get("/demandas/:id", async (req: Request, res: Response) => {
   const id = Number(req.params.id);
@@ -182,7 +193,7 @@ router.post("/demandas/:id/comentarios", async (req: Request, res: Response) => 
 
     if (oracleErr.errorNum === 2291) {
       return res.status(404).json({
-        mensagem: "Demanda ou utilizador não encontrado no banco."
+        mensagem: "Demanda ou usuário não encontrado no banco."
       });
     }
 
@@ -197,7 +208,8 @@ router.post("/demandas/:id/comentarios", async (req: Request, res: Response) => 
 router.patch("/demandas/:id/status", async (req: Request, res: Response) => {
   const id = Number(req.params.id);
   const { status } = req.body;
-  const usuarioId = Number(req.body.usuarioId);
+  const usuarioId = Number((req as any).usuario?.id ?? req.body.usuarioId);
+  const perfil = String((req as any).usuario?.perfil ?? req.body.perfil ?? "");
 
   if (!Number.isInteger(id) || id <= 0) {
     return res.status(400).json({ mensagem: "ID de demanda inválido." });
@@ -217,8 +229,15 @@ router.patch("/demandas/:id/status", async (req: Request, res: Response) => {
   try {
     conn = await getConn();
 
-    const busca = await conn.execute<{ status: string }>(
-      `SELECT STATUS AS "status" FROM Demanda WHERE ID_DEMANDA = :id`,
+    const busca = await conn.execute<{
+      status: string;
+      responsavelId: number | null;
+    }>(
+      `SELECT
+         STATUS AS "status",
+         FK_USUARIO_ID_USUARIO AS "responsavelId"
+       FROM Demanda
+       WHERE ID_DEMANDA = :id`,
       { id }
     );
 
@@ -234,9 +253,34 @@ router.patch("/demandas/:id/status", async (req: Request, res: Response) => {
       });
     }
 
-    if (atual.status === "Concluída" || atual.status === "Cancelada") {
+    const permitidos = TRANSICOES[atual.status] ?? [];
+    if (!permitidos.includes(status)) {
       return res.status(400).json({
-        mensagem: `Não é possível alterar uma demanda que já está "${atual.status}".`
+        mensagem: `Não é possível ir de ${atual.status} para ${status}.`
+      });
+    }
+
+    const ehGestor = perfil === "Administrador" || perfil === "Líder de Projeto";
+
+    if (status === "Cancelada" && !ehGestor) {
+      return res.status(403).json({
+        mensagem: "Seu perfil não tem permissão para cancelar demandas."
+      });
+    }
+
+    if (perfil === "Membro da Equipe") {
+      const chaveTransicao = `${atual.status}->${status}`;
+      const podeTransicao = DO_MEMBRO.includes(chaveTransicao);
+      const ehResponsavel = atual.responsavelId === usuarioId;
+
+      if (!podeTransicao || !ehResponsavel) {
+        return res.status(403).json({
+          mensagem: "Membro da Equipe só pode avançar demandas em que é responsável."
+        });
+      }
+    } else if (!ehGestor) {
+      return res.status(403).json({
+        mensagem: "Seu perfil não tem permissão para alterar o status."
       });
     }
 
@@ -262,7 +306,10 @@ router.patch("/demandas/:id/status", async (req: Request, res: Response) => {
          :usuarioId
        )`,
       {
-        descricao: `Status alterado de "${atual.status}" para "${status}".`,
+        descricao:
+          status === "Cancelada"
+            ? `Demanda cancelada a partir de "${atual.status}".`
+            : `Status alterado de "${atual.status}" para "${status}".`,
         valorAnterior: atual.status,
         valorNovo: status,
         id,
@@ -273,7 +320,10 @@ router.patch("/demandas/:id/status", async (req: Request, res: Response) => {
     await conn.commit();
 
     return res.status(200).json({
-      mensagem: "Status atualizado com sucesso!",
+      mensagem:
+        status === "Cancelada"
+          ? "Demanda cancelada com sucesso!"
+          : "Status atualizado com sucesso!",
       statusAnterior: atual.status,
       statusNovo: status
     });
@@ -288,7 +338,7 @@ router.patch("/demandas/:id/status", async (req: Request, res: Response) => {
 
     if (oracleErr.errorNum === 2291) {
       return res.status(404).json({
-        mensagem: "Utilizador não encontrado no banco."
+        mensagem: "Usuário não encontrado no banco."
       });
     }
 

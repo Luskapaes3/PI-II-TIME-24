@@ -13,7 +13,7 @@
 <!-- topo com titulo e botao de voltar -->
     <div id="cabecalho">
         <div>
-            <h1 id="titulo-demanda">Detalhes da Demanda #1405</h1>
+            <h1 id="titulo-demanda">Detalhes da Demanda</h1>
             <p>Visualização completa e acompanhamento das informações da demanda.</p>
         </div>
         <a href="/pages/listagem.html" class="btn-voltar">Voltar para a Listagem</a>
@@ -22,12 +22,15 @@
 <!-- bloco principal -->
     <div class="conteudo-principal">
 
+        <!-- caixa de erro exigida pelo professor -->
+        <div id="erro-box" style="display: none; background: #ffebee; color: #c62828; padding: 10px; margin-bottom: 15px; border: 1px solid #ef9a9a;"></div>
+
         <!-- titulo do chamado e as tags de status/prioridade -->
         <div class="header-demanda">
-            <h2>Ajuste no sistema do AgendaFacil</h2>
+            <h2 id="titulo-card-demanda">Carregando...</h2>
             <div class="badges">
-                <span id="status-demanda" class="badge status-andamento">Em andamento</span>
-                <span class="badge prioridade-critica">Crítica</span>
+                <span id="status-demanda" class="badge status-andamento">-</span>
+                <span id="prioridade-demanda" class="badge prioridade-critica">-</span>
             </div>
         </div>
 
@@ -35,67 +38,56 @@
         <div class="caixa-info">
             <div class="info-item">
                 <strong>Tipo de Demanda:</strong>
-                <p>Defeito</p>
+                <p id="tipo-demanda">-</p>
             </div>
             <div class="info-item">
                 <strong>Projeto Associado:</strong>
-                <p>Módulo de Agendamentos</p>
-            </div>
-            <div class="info-item">
-                <strong>Solicitante:</strong>
-                <p>Gabriel Cogo</p>
+                <p id="projeto-demanda">-</p>
             </div>
             <div class="info-item">
                 <strong>Responsável:</strong>
-                <p>Matheus Misumi</p>
+                <p id="responsavel-demanda">-</p>
             </div>
             <div class="info-item">
                 <strong>Data de Criação:</strong>
-                <p>30/08/2026</p>
+                <p id="data-criacao-demanda">-</p>
+            </div>
+            <div class="info-item">
+                <strong>Última Atualização:</strong>
+                <p id="data-atualizacao-demanda">-</p>
             </div>
             <div class="info-item">
                 <strong>Prazo de Finalização:</strong>
-                <p>31/10/2026</p>
+                <p id="prazo-demanda">-</p>
             </div>
         </div>
 
         <!-- texto explicativo do problema -->
         <div class="secao">
             <h3>Descrição da Demanda</h3>
-            <p id="descricao-demanda">
-                O usuário relatou instabilidade ao tentar agendar um atendimento no sistema AgendaFacil. 
-                Durante o envio do formulário de agendamento, ocorre uma falha na confirmação e o horário acaba não sendo reservado no banco de dados.
-            </p>
+            <p id="descricao-demanda">Carregando descrição...</p>
         </div>
 
         <!-- tabela pra mostrar o historico de atualizacoes -->
         <div class="secao">
-            <h3>Histórico e Observações</h3>
+            <h3>Histórico de Alterações</h3>
             <table class="tabela-historico">
                 <thead>
                     <tr>
                         <th>Data/Hora</th>
                         <th>Usuário</th>
+                        <th>Campo</th>
+                        <th>De → Para</th>
                         <th>Observação</th>
                     </tr>
                 </thead>
-                <tbody>
+                <tbody id="corpo-historico">
                     <tr>
-                        <td>30/08/2026 14:30</td>
-                        <td>Matheus Misumi</td>
-                        <td>Análise iniciada. Reproduzido erro de validação ao salvar a reserva de horário.</td>
-                    </tr>
-                    <tr>
-                        <td>31/08/2026 09:15</td>
-                        <td>Gabriel Cogo</td>
-                        <td>Prioridade confirmada. Ajuste necessário na regra de verificação de disponibilidade.</td>
+                        <td colspan="5">Carregando histórico...</td>
                     </tr>
                 </tbody>
             </table>
         </div>
-
-        <!-- caixa de erro exigida pelo professor -->
-        <div id="erro-box" style="display: none; background: #ffebee; color: #c62828; padding: 10px; margin-bottom: 15px; border: 1px solid #ef9a9a;"></div>
 
         <!-- secção de comentários -->
         <div class="secao">
@@ -106,12 +98,9 @@
                 <input type="text" id="input-comentario" placeholder="Escreve um comentário..." style="flex: 1; padding: 8px; border: 1px solid #ccc;">
                 <button id="btn-enviar-comentario" class="btn-principal" type="button">Enviar</button>
             </div>
-        </div>        
-
-        <div class="botoes-acao">
-            <button class="btn-secundario" type="button">Editar Demanda</button>
-            <button class="btn-principal" type="button">Concluir Demanda</button>
         </div>
+
+        <div id="acoes-demanda" class="botoes-acao"></div>
 
     </div>
 
