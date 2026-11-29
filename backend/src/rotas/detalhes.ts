@@ -26,6 +26,44 @@ const TRANSICOES: Record<string, string[]> = {
 // O Membro só faz estas duas, e só nas demandas em que é o responsável
 const DO_MEMBRO = ["Aberta->Em andamento", "Em andamento->Em revisão"];
 
+interface UsuarioAutenticado {
+  id: number;
+  nome: string;
+  perfil: string;
+}
+
+function obterUsuarioAutenticado(req: Request): UsuarioAutenticado | null {
+  const usuario = (req as Request & { usuario?: UsuarioAutenticado }).usuario;
+  if (!usuario || !Number.isInteger(Number(usuario.id)) || Number(usuario.id) <= 0) {
+    return null;
+  }
+  return {
+    id: Number(usuario.id),
+    nome: String(usuario.nome ?? ""),
+    perfil: String(usuario.perfil ?? "")
+  };
+}
+
+async function usuarioPertenceAoProjeto(
+  conn: oracledb.Connection,
+  usuario: UsuarioAutenticado,
+  projetoId: number
+): Promise<boolean> {
+  if (usuario.perfil === "Administrador") {
+    return true;
+  }
+
+  const vinculo = await conn.execute<{ QTD: number }>(
+    `SELECT COUNT(*) AS "QTD"
+     FROM Pro_U_Projeto_usuario
+     WHERE fk_Projeto_ID_Projeto = :projetoId
+       AND fk_Usuario_ID_Usuario = :usuarioId`,
+    { projetoId, usuarioId: usuario.id }
+  );
+
+  return Number(vinculo.rows?.[0]?.QTD ?? 0) > 0;
+}
+
 // GET /demandas/:id - Detalhes da Demanda
 router.get("/demandas/:id", async (req: Request, res: Response) => {
   const id = Number(req.params.id);
@@ -129,23 +167,42 @@ router.get("/demandas/:id/comentarios", async (req: Request, res: Response) => {
 router.post("/demandas/:id/comentarios", async (req: Request, res: Response) => {
   const id = Number(req.params.id);
   const { texto } = req.body;
-  const usuarioId = Number(req.body.usuarioId);
+  const usuario = obterUsuarioAutenticado(req);
 
   if (!Number.isInteger(id) || id <= 0) {
     return res.status(400).json({ mensagem: "ID de demanda inválido." });
   }
 
-  if (!Number.isInteger(usuarioId) || usuarioId <= 0) {
-    return res.status(400).json({ mensagem: "Usuário não informado." });
+  if (!usuario) {
+    return res.status(401).json({ mensagem: "Faça login para continuar." });
   }
 
-  if (!texto || !texto.trim()) {
+  if (!texto || !String(texto).trim()) {
     return res.status(400).json({ mensagem: "O texto é obrigatório." });
   }
 
   let conn;
   try {
     conn = await getConn();
+
+    const buscaDemanda = await conn.execute<{ projetoId: number }>(
+      `SELECT FK_PROJETO_ID_PROJETO AS "projetoId"
+       FROM Demanda
+       WHERE ID_DEMANDA = :id`,
+      { id }
+    );
+
+    const demanda = buscaDemanda.rows?.[0];
+    if (!demanda) {
+      return res.status(404).json({ mensagem: "Demanda não encontrada." });
+    }
+
+    const pertenceProjeto = await usuarioPertenceAoProjeto(conn, usuario, Number(demanda.projetoId));
+    if (!pertenceProjeto) {
+      return res.status(403).json({
+        mensagem: "Você não está vinculado ao projeto desta demanda."
+      });
+    }
 
     const resultado = await conn.execute(
       `INSERT INTO Comentario (
@@ -159,9 +216,9 @@ router.post("/demandas/:id/comentarios", async (req: Request, res: Response) => 
        )
        RETURNING ID_COMENTARIO INTO :novoId`,
       {
-        texto: texto.trim(),
+        texto: String(texto).trim(),
         id,
-        usuarioId,
+        usuarioId: usuario.id,
         novoId: { type: oracledb.NUMBER, dir: oracledb.BIND_OUT }
       },
       { autoCommit: true }
@@ -208,15 +265,14 @@ router.post("/demandas/:id/comentarios", async (req: Request, res: Response) => 
 router.patch("/demandas/:id/status", async (req: Request, res: Response) => {
   const id = Number(req.params.id);
   const { status } = req.body;
-  const usuarioId = Number((req as any).usuario?.id ?? req.body.usuarioId);
-  const perfil = String((req as any).usuario?.perfil ?? req.body.perfil ?? "");
+  const usuario = obterUsuarioAutenticado(req);
 
   if (!Number.isInteger(id) || id <= 0) {
     return res.status(400).json({ mensagem: "ID de demanda inválido." });
   }
 
-  if (!Number.isInteger(usuarioId) || usuarioId <= 0) {
-    return res.status(400).json({ mensagem: "Usuário não informado." });
+  if (!usuario) {
+    return res.status(401).json({ mensagem: "Faça login para continuar." });
   }
 
   if (!status || !STATUS_VALIDOS.includes(status)) {
@@ -232,10 +288,12 @@ router.patch("/demandas/:id/status", async (req: Request, res: Response) => {
     const busca = await conn.execute<{
       status: string;
       responsavelId: number | null;
+      projetoId: number;
     }>(
       `SELECT
          STATUS AS "status",
-         FK_USUARIO_ID_USUARIO AS "responsavelId"
+         FK_USUARIO_ID_USUARIO AS "responsavelId",
+         FK_PROJETO_ID_PROJETO AS "projetoId"
        FROM Demanda
        WHERE ID_DEMANDA = :id`,
       { id }
@@ -245,6 +303,13 @@ router.patch("/demandas/:id/status", async (req: Request, res: Response) => {
 
     if (!atual) {
       return res.status(404).json({ mensagem: "Demanda não encontrada." });
+    }
+
+    const pertenceProjeto = await usuarioPertenceAoProjeto(conn, usuario, Number(atual.projetoId));
+    if (!pertenceProjeto) {
+      return res.status(403).json({
+        mensagem: "Você não está vinculado ao projeto desta demanda."
+      });
     }
 
     if (atual.status === status) {
@@ -260,7 +325,7 @@ router.patch("/demandas/:id/status", async (req: Request, res: Response) => {
       });
     }
 
-    const ehGestor = perfil === "Administrador" || perfil === "Líder de Projeto";
+    const ehGestor = usuario.perfil === "Administrador" || usuario.perfil === "Líder de Projeto";
 
     if (status === "Cancelada" && !ehGestor) {
       return res.status(403).json({
@@ -268,10 +333,10 @@ router.patch("/demandas/:id/status", async (req: Request, res: Response) => {
       });
     }
 
-    if (perfil === "Membro da Equipe") {
+    if (usuario.perfil === "Membro da Equipe") {
       const chaveTransicao = `${atual.status}->${status}`;
       const podeTransicao = DO_MEMBRO.includes(chaveTransicao);
-      const ehResponsavel = atual.responsavelId === usuarioId;
+      const ehResponsavel = Number(atual.responsavelId) === usuario.id;
 
       if (!podeTransicao || !ehResponsavel) {
         return res.status(403).json({
@@ -313,7 +378,7 @@ router.patch("/demandas/:id/status", async (req: Request, res: Response) => {
         valorAnterior: atual.status,
         valorNovo: status,
         id,
-        usuarioId
+        usuarioId: usuario.id
       }
     );
 
