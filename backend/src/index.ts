@@ -1,46 +1,70 @@
 // Autor: Lucas Paes Amaro
 
-import "dotenv/config"; // le o arquivo .env pra pegar a porta
-import express from "express"; // framework que cria o servidor e as rotas da API
+import "dotenv/config";
+import express from "express";
+import session from "express-session";
 import path from "path";
 
-// Rotas de cada integrante (cada um tira o // da sua linha quando trouxer o arquivo)
-import rotasLogin from "./rotas/login";             //Gabriel
-import rotasUsuarios from "./rotas/usuarios";       //Gabriel
-import rotasDashboard from "./rotas/dashboard";     // Bernardo
-import rotasListagem from "./rotas/listagem";       // Lucas
-import rotasCadastro from "./rotas/cadastro";       // Henrique
-import rotasDetalhes from "./rotas/detalhes";       // Matheus
+// Rotas de cada integrante
+import rotasLogin from "./rotas/login";
+import rotasUsuarios from "./rotas/usuarios";
+import rotasDashboard from "./rotas/dashboard";
+import rotasListagem from "./rotas/listagem";
+import rotasCadastro from "./rotas/cadastro";
+import rotasDetalhes from "./rotas/detalhes";
 import { initPool } from "./db";
 import { usuarioLogado } from "./autenticacao";
 
 const app = express();
-const PORT = Number(process.env.PORT ?? 3000); // porta vem do .env (ou 3000)
+const PORT = Number(process.env.PORT ?? 3000);
 
-// permite ler o JSON que as telas mandam no POST e no PUT
+// Permite ler o JSON enviado pelas telas
 app.use(express.json());
 
-// rota de teste para ver se o servidor está no ar
+// Segredo da sessão guardado no .env
+const segredo = process.env.SESSION_SECRET;
+
+if (!segredo || segredo.length < 32) {
+    throw new Error("Defina SESSION_SECRET no .env com pelo menos 32 caracteres aleatórios.");
+}
+
+// Configura a sessão do usuário
+app.use(session({
+    name: "pi2.sid",
+    secret: segredo,
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: false,
+        maxAge: 60 * 60 * 1000
+    }
+}));
+
+// Rota de teste do servidor
 app.get("/status", (req, res) => {
-  res.json({ mensagem: "Servidor funcionando!" });
+    res.json({ mensagem: "Servidor funcionando!" });
 });
 
-// rotas da API (cada um tira o // da sua linha)
+// Rotas da API
 app.use(rotasLogin);
-// Exige a identificação do usuário nas rotas protegidas
+
+// Exige sessão válida nas rotas protegidas
 app.use(["/usuarios", "/dashboard", "/demandas", "/projetos"], usuarioLogado);
+
 app.use(rotasUsuarios);
 app.use(rotasDashboard);
 app.use(rotasListagem);
 app.use(rotasCadastro);
 app.use(rotasDetalhes);
 
-// mostra as telas da pasta frontend: "/" abre o login, as outras ficam em /pages
+// Disponibiliza as telas do frontend
 app.use(express.static(path.join(__dirname, "../../frontend")));
 
-// conecta no Oracle antes de abrir o servidor (se o banco estiver fora, só avisa no console)
+// Conecta ao Oracle e inicia o servidor
 initPool().then(() => {
-  app.listen(PORT, () => {
-    console.log(`Servidor rodando em http://localhost:${PORT}`);
-  });
+    app.listen(PORT, () => {
+        console.log(`Servidor rodando em http://localhost:${PORT}`);
+    });
 });
