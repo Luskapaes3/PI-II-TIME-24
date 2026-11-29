@@ -1,51 +1,35 @@
-
 // Autor: Gabriel André Cogo Fernandes
 
 import { Request, Response, NextFunction } from "express";
-import { getConn } from "./db";
+import "express-session";
 
-// Identifica o usuário pelo ID e consulta seu perfil no banco
-export async function usuarioLogado(req: Request, res: Response, next: NextFunction) {
-    const id = Number(req.header("x-usuario-id"));
+// Dados do usuário guardados na sessão (nunca a senha)
+export interface UsuarioSessao {
+    id: number;
+    nome: string;
+    email: string;
+    perfil: "Administrador" | "Líder de Projeto" | "Membro da Equipe";
+}
 
-    if (!Number.isInteger(id) || id <= 0) {
+declare module "express-session" {
+    interface SessionData {
+        usuario?: UsuarioSessao;
+    }
+}
+
+// Só deixa passar quem tem sessão válida
+export function usuarioLogado(req: Request, res: Response, next: NextFunction) {
+    const usuario = req.session.usuario;
+
+    if (!usuario) {
         return res.status(401).json({
             mensagem: "Faça login para continuar."
         });
     }
 
-    let conn;
+    (req as any).usuario = usuario;
 
-    try {
-        conn = await getConn();
-
-        const r = await conn.execute<any>(
-            `SELECT ID_Usuario AS "id",
-                    Nome AS "nome",
-                    Perfil AS "perfil"
-             FROM Usuario
-             WHERE ID_Usuario = :id`,
-            { id }
-        );
-
-        if (!r.rows || r.rows.length === 0) {
-            return res.status(401).json({
-                mensagem: "Usuário não encontrado."
-            });
-        }
-
-        (req as any).usuario = r.rows[0];
-
-        next();
-
-    } catch (erro) {
-        return res.status(500).json({
-            mensagem: "Erro ao conferir o usuário."
-        });
-
-    } finally {
-        if (conn) await conn.close();
-    }
+    next();
 }
 
 // Verifica se o perfil possui permissão para executar a ação
@@ -61,7 +45,6 @@ export function exigirPerfil(...perfis: string[]) {
         next();
     };
 }
-
 
 // Líder e Membro só enxergam demandas dos projetos em que estão vinculados
 export function filtroProjetos(req: Request, coluna: string) {
